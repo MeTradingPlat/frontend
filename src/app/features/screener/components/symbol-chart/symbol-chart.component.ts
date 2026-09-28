@@ -75,7 +75,9 @@ const TIMEFRAME_SECONDS: Record<string, number> = {
 const PRIMARY_TIMEFRAME_IDS = ['M1', 'M5', 'M15', 'H1', 'D1'];
 const PRIMARY_TIMEFRAMES = PRIMARY_TIMEFRAME_IDS.map(id => TIMEFRAMES.find(tf => tf.id === id)!);
 const MORE_TIMEFRAME_GROUPS: { label: string; items: TimeframeOption[] }[] = [
-  { label: 'Minutos', items: TIMEFRAMES.filter(tf => tf.id.startsWith('M') && !PRIMARY_TIMEFRAME_IDS.includes(tf.id)) },
+  // /^M\d/ y no startsWith('M') -- si no, "MO1"/"MO3"/"MO6" (meses) tambien
+  // matcheaban por empezar con "M" y quedaban duplicados aca y en "Meses/Ano".
+  { label: 'Minutos', items: TIMEFRAMES.filter(tf => /^M\d/.test(tf.id) && !PRIMARY_TIMEFRAME_IDS.includes(tf.id)) },
   { label: 'Horas', items: TIMEFRAMES.filter(tf => tf.id.startsWith('H') && !PRIMARY_TIMEFRAME_IDS.includes(tf.id)) },
   { label: 'Dias/Semanas', items: TIMEFRAMES.filter(tf => ['D2', 'D3', 'W1'].includes(tf.id)) },
   { label: 'Meses/Ano', items: TIMEFRAMES.filter(tf => ['MO1', 'MO3', 'MO6', 'Y1'].includes(tf.id)) },
