@@ -45,6 +45,10 @@
   font-weight: 600;
   opacity: 0.6;
   text-transform: uppercase;
+  // Es un div plano dentro del mat-menu, no un mat-menu-item -- sin esto no
+  // hereda ningun color del tema y cae al negro por defecto del navegador,
+  // invisible en modo oscuro.
+  color: var(--mat-sys-on-surface);
 }
 
 .drawing-toolbar {
