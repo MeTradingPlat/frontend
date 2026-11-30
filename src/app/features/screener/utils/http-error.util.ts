@@ -68,41 +68,60 @@ export interface ClassifiedError {
  * }
  */
 export function classifyHttpError(error: any): ClassifiedError {
-  // Handle HttpErrorResponse from Angular
   if (error instanceof HttpErrorResponse) {
     return classifyHttpErrorResponse(error);
   }
+  return classifyNonHttpError(error) ?? classificationOf('unknown', undefined, error?.message);
+}
 
-  // Handle timeout errors
-  if (error?.name === 'TimeoutError' || error?.message?.includes('timeout')) {
-    return {
-      type: HttpErrorType.TIMEOUT,
-      severity: ErrorSeverity.WARNING,
-      message: 'Request timeout',
-      isRetryable: true,
-      userMessage: 'Request timed out. Please try again.'
-    };
+function includesText(value: unknown, text: string): boolean {
+  return typeof value === 'string' && value.includes(text);
+}
+
+function classifyNonHttpError(error: any): ClassifiedError | null {
+  const name = error?.name;
+  const message = error?.message;
+  const status = error?.status;
+  if (name === 'TimeoutError' || includesText(message, 'timeout')) {
+    return classificationOf('timeout');
   }
-
-  // Handle network errors
-  if (error?.status === 0 || error?.message?.includes('network')) {
-    return {
-      type: HttpErrorType.NETWORK_ERROR,
-      severity: ErrorSeverity.ERROR,
-      message: 'Network error',
-      isRetryable: true,
-      userMessage: 'Network connection error. Please check your internet connection.'
-    };
+  if (status === 0 || includesText(message, 'network')) {
+    return classificationOf('network');
   }
+  return null;
+}
 
-  // Unknown error
-  return {
+const CLASSIFICATION_SPECS = {
+  timeout: {
+    type: HttpErrorType.TIMEOUT,
+    severity: ErrorSeverity.WARNING,
+    message: 'Request timeout',
+    isRetryable: true,
+    userMessage: 'Request timed out. Please try again.'
+  },
+  network: {
+    type: HttpErrorType.NETWORK_ERROR,
+    severity: ErrorSeverity.ERROR,
+    message: 'Network error',
+    isRetryable: true,
+    userMessage: 'Network connection error. Please check your internet connection.'
+  },
+  unknown: {
     type: HttpErrorType.UNKNOWN,
     severity: ErrorSeverity.ERROR,
-    message: error?.message || 'Unknown error',
+    message: 'Unknown error',
     isRetryable: false,
     userMessage: 'An unexpected error occurred. Please try again later.'
-  };
+  }
+};
+
+function classificationOf(
+  kind: keyof typeof CLASSIFICATION_SPECS,
+  statusCode?: number,
+  message?: string
+): ClassifiedError {
+  const spec = CLASSIFICATION_SPECS[kind];
+  return { ...spec, statusCode, message: message || spec.message };
 }
 
 /**
@@ -114,50 +133,18 @@ export function classifyHttpError(error: any): ClassifiedError {
  */
 function classifyHttpErrorResponse(error: HttpErrorResponse): ClassifiedError {
   const statusCode = error.status;
-
-  // 4xx Client Errors - Not retryable
   if (statusCode >= 400 && statusCode < 500) {
     return classifyClientError(statusCode, error);
   }
-
-  // 5xx Server Errors - Retryable
   if (statusCode >= 500 && statusCode < 600) {
     return classifyServerError(statusCode, error);
   }
-
-  // Timeout (0 status with timeout message)
-  if (statusCode === 0 && error.message?.includes('timeout')) {
-    return {
-      type: HttpErrorType.TIMEOUT,
-      severity: ErrorSeverity.WARNING,
-      statusCode: 0,
-      message: 'Request timeout',
-      isRetryable: true,
-      userMessage: 'Request timed out. Please try again.'
-    };
-  }
-
-  // Network error (0 status)
   if (statusCode === 0) {
-    return {
-      type: HttpErrorType.NETWORK_ERROR,
-      severity: ErrorSeverity.ERROR,
-      statusCode: 0,
-      message: 'Network error',
-      isRetryable: true,
-      userMessage: 'Network connection error. Please check your internet connection.'
-    };
+    return error.message?.includes('timeout')
+      ? classificationOf('timeout', 0)
+      : classificationOf('network', 0);
   }
-
-  // Unknown status code
-  return {
-    type: HttpErrorType.UNKNOWN,
-    severity: ErrorSeverity.ERROR,
-    statusCode,
-    message: error.message || 'Unknown error',
-    isRetryable: false,
-    userMessage: 'An unexpected error occurred. Please try again later.'
-  };
+  return classificationOf('unknown', statusCode, error.message);
 }
 
 /**
@@ -210,7 +197,7 @@ function classifyClientError(statusCode: number, error: HttpErrorResponse): Clas
     severity,
     statusCode,
     message,
-    isRetryable: false,
+    isRetryable: statusCode === 408 || statusCode === 429,
     userMessage
   };
 }
@@ -259,93 +246,15 @@ function classifyServerError(statusCode: number, error: HttpErrorResponse): Clas
   };
 }
 
-/**
- * Determines if an error is retryable
- * 
- * An error is considered retryable if:
- * - It's a 5xx server error
- * - It's a timeout error
- * - It's a network error
- * - It's a 429 (Too Many Requests) error
- * 
- * @param {any} error - The error to check
- * @returns {boolean} True if the error is retryable, false otherwise
- * 
- * @example
- * if (isErrorRetryable(error)) {
- *   // Retry the request
- * }
- */
-export function isErrorRetryable(error: any): boolean {
-  const classified = classifyHttpError(error);
-  return classified.isRetryable;
+function hasErrorType(type: HttpErrorType): (error: any) => boolean {
+  return (error: any) => classifyHttpError(error).type === type;
 }
 
-/**
- * Generates a user-friendly error message
- * 
- * Takes an error object and returns a message suitable for displaying
- * to end users. The message is clear, actionable, and avoids technical jargon.
- * 
- * @param {any} error - The error object
- * @returns {string} User-friendly error message
- * 
- * @example
- * try {
- *   // HTTP request
- * } catch (error) {
- *   const message = generateUserErrorMessage(error);
- *   showErrorToast(message); // "Symbol not found. Please check the symbol and try again."
- * }
- */
-export function generateUserErrorMessage(error: any): string {
-  const classified = classifyHttpError(error);
-  return classified.userMessage;
-}
-
-/**
- * Determines if an error is a client error (4xx)
- * 
- * @param {any} error - The error to check
- * @returns {boolean} True if the error is a client error
- */
-export function isClientError(error: any): boolean {
-  const classified = classifyHttpError(error);
-  return classified.type === HttpErrorType.CLIENT_ERROR;
-}
-
-/**
- * Determines if an error is a server error (5xx)
- * 
- * @param {any} error - The error to check
- * @returns {boolean} True if the error is a server error
- */
-export function isServerError(error: any): boolean {
-  const classified = classifyHttpError(error);
-  return classified.type === HttpErrorType.SERVER_ERROR;
-}
-
-/**
- * Determines if an error is a timeout
- * 
- * @param {any} error - The error to check
- * @returns {boolean} True if the error is a timeout
- */
-export function isTimeoutError(error: any): boolean {
-  const classified = classifyHttpError(error);
-  return classified.type === HttpErrorType.TIMEOUT;
-}
-
-/**
- * Determines if an error is a network error
- * 
- * @param {any} error - The error to check
- * @returns {boolean} True if the error is a network error
- */
-export function isNetworkError(error: any): boolean {
-  const classified = classifyHttpError(error);
-  return classified.type === HttpErrorType.NETWORK_ERROR;
-}
+export const isClientError = hasErrorType(HttpErrorType.CLIENT_ERROR);
+export const isServerError = hasErrorType(HttpErrorType.SERVER_ERROR);
+export const isTimeoutError = hasErrorType(HttpErrorType.TIMEOUT);
+export const isNetworkError = hasErrorType(HttpErrorType.NETWORK_ERROR);
+export const isErrorRetryable = (error: any): boolean => classifyHttpError(error).isRetryable;
 
 /**
  * Gets the HTTP status code from an error
@@ -359,15 +268,4 @@ export function getErrorStatusCode(error: any): number | null {
   }
   const classified = classifyHttpError(error);
   return classified.statusCode || null;
-}
-
-/**
- * Gets the error severity level
- * 
- * @param {any} error - The error object
- * @returns {ErrorSeverity} The error severity level
- */
-export function getErrorSeverity(error: any): ErrorSeverity {
-  const classified = classifyHttpError(error);
-  return classified.severity;
 }
