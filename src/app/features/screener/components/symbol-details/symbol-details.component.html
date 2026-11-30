@@ -18,46 +18,35 @@
   </header>
 
   @if (data.signalMatches?.length) {
-    <section class="signal-summary">
-      <header class="signal-head">
-        @if (data.scannerName) {
-          <span class="signal-scanner">
-            <span class="signal-scanner-label">{{ 'ASSETS.SIGNAL_SCANNER' | translate }}</span>
-            <span class="signal-scanner-name">{{ data.scannerName }}</span>
-          </span>
-        }
-        @if (data.generatedAt; as generatedAt) {
-          <span class="signal-time" [matTooltip]="'ASSETS.GENERATED_AT_HINT' | translate">
-            <i class="bi bi-clock"></i> {{ generatedAt | marketDatetime:true }}
-          </span>
-        }
-      </header>
-
-      @if (data.buyPrice !== undefined) {
-        <div class="signal-entry" [matTooltip]="'ASSETS.SIGNAL_ENTRY_HINT' | translate">
-          <span class="signal-entry-label">{{ 'ASSETS.SIGNAL_ENTRY' | translate }}</span>
-          @if (confirmationTimeframe(); as timeframe) {
-            <span class="signal-entry-sub">{{ 'ASSETS.SIGNAL_ENTRY_CONFIRM_TF' | translate: { timeframe: timeframe } }}</span>
-          } @else {
-            <span class="signal-entry-sub">{{ 'ASSETS.SIGNAL_ENTRY_CONFIRM' | translate }}</span>
+    <div class="signal-mensaje">
+      <p class="signal-mensaje-text">
+        {{ 'SCANNER.SIGNAL_MESSAGE' | translate: { symbol: data.symbol, scannerName: data.scannerName } }}
+      </p>
+      @if (data.generatedAt || data.buyPrice !== undefined) {
+        <div class="signal-meta">
+          @if (data.generatedAt; as generatedAt) {
+            <!-- Hora real en que se genero la senal (registros_log.timestamp),
+                 no la apertura de la vela que la disparo -- mostrar la vela
+                 aca confundia (parecia que la senal habia salido cuando en
+                 realidad la vela solo termino de cerrar unos minutos antes). -->
+            <span class="signal-generated-at" [matTooltip]="'ASSETS.GENERATED_AT_HINT' | translate">
+              <i class="bi bi-clock"></i> {{ generatedAt | marketDatetime:true }}
+            </span>
           }
-          <span class="signal-entry-price">${{ data.buyPrice | number:'1.2-4' }}</span>
+          @if (data.buyPrice !== undefined) {
+            <span class="signal-entry" [matTooltip]="'ASSETS.SIGNAL_ENTRY_HINT' | translate">
+              <span class="signal-entry-label">{{ 'ASSETS.SIGNAL_ENTRY' | translate }}</span>
+              <span class="signal-entry-price">${{ data.buyPrice | number:'1.2-4' }}</span>
+            </span>
+          }
         </div>
       }
-
       <div class="signal-matches" [matTooltip]="'ASSETS.SIGNAL_BREAKDOWN_HINT' | translate">
-        <div class="signal-matches-head" aria-hidden="true">
-          <span>{{ 'ASSETS.SIGNAL_COL_TF' | translate }}</span>
-          <span>{{ 'ASSETS.SIGNAL_COL_FILTER' | translate }}</span>
-          <span>{{ 'ASSETS.SIGNAL_COL_CANDLE' | translate }}</span>
-          <span class="is-num">{{ 'ASSETS.SIGNAL_CLOSE' | translate }}</span>
-        </div>
         @for (m of allMatches; track $index) {
           <button
             type="button"
             class="signal-match-row"
             [class.active]="activeMatch() === m"
-            [attr.aria-pressed]="activeMatch() === m"
             (click)="selectTimeframe(m)">
             <span class="match-tf">{{ m.timeframe }}</span>
             <span class="match-filter">{{ m.filtro }}</span>
@@ -67,12 +56,15 @@
               <span class="match-candle">{{ m.velaTimestamp | marketDatetime }}</span>
             }
             @if (matchPrice(m); as price) {
-              <span class="match-price">${{ price | number:'1.2-4' }}</span>
+              <span class="match-price">
+                <span class="match-price-label">{{ 'ASSETS.SIGNAL_CLOSE' | translate }}</span>
+                ${{ price | number:'1.2-4' }}
+              </span>
             }
           </button>
         }
       </div>
-    </section>
+    </div>
   } @else if (data.mensaje) {
     <div class="signal-mensaje">
       <p class="signal-mensaje-text">{{ data.mensaje }}</p>

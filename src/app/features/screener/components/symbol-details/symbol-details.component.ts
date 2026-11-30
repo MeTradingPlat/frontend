@@ -172,14 +172,6 @@ export class SymbolDetailsComponent implements OnInit, OnDestroy {
     return match.precio ?? this.data.buyPrice;
   }
 
-  confirmationTimeframe(): string | undefined {
-    if (this.data.buyPrice === undefined) return undefined;
-    for (let i = this.allMatches.length - 1; i >= 0; i--) {
-      if (this.allMatches[i].precio === this.data.buyPrice) return this.allMatches[i].timeframe;
-    }
-    return undefined;
-  }
-
   // Intradia: rango apertura-cierre en hora de Nueva York. Calendario (D1+): fecha de la sesion en UTC.
   velaRangeLabel(match: SignalFilterMatch): string | null {
     if (!match.velaTimestamp) return null;
@@ -189,7 +181,7 @@ export class SymbolDetailsComponent implements OnInit, OnDestroy {
     const minutes = TIMEFRAME_MINUTES[match.timeframe];
     if (!minutes || minutes >= 1440) return SymbolDetailsComponent.UTC_DATE_FORMAT.format(openDate);
     const closeDate = new Date(openDate.getTime() + minutes * 60_000);
-    return `${SymbolDetailsComponent.NY_TIME_FORMAT.format(openDate)}–${SymbolDetailsComponent.NY_TIME_FORMAT.format(closeDate)}`;
+    return `${SymbolDetailsComponent.NY_TIME_FORMAT.format(openDate)}–${SymbolDetailsComponent.NY_TIME_FORMAT.format(closeDate)} ET`;
   }
 
   // El backend manda estos timestamps en UTC pero sin sufijo de zona
