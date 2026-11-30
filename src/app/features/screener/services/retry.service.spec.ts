@@ -270,7 +270,7 @@ describe('RetryService', () => {
         err => (error = err)
       );
 
-      tick(1000); // Wait for first retry delay
+      tick(1000); // Wait for first retry delay (initialDelayMs)
 
       expect(result).toEqual(expectedData);
       expect(error).toBeUndefined();
@@ -391,7 +391,7 @@ describe('RetryService', () => {
         err => (error = err)
       );
 
-      tick(500); // Wait for custom delay
+      tick(500); // Wait for custom delay (initialDelayMs)
 
       expect(result).toEqual(expectedData);
       expect(error).toBeUndefined();
@@ -417,7 +417,7 @@ describe('RetryService', () => {
         err => (error = err)
       );
 
-      tick(1000); // Wait for retry delay
+      tick(1000); // Wait for retry delay (initialDelayMs)
 
       expect(result).toEqual(expectedData);
       expect(error).toBeUndefined();
@@ -443,7 +443,7 @@ describe('RetryService', () => {
         err => (error = err)
       );
 
-      tick(1000); // Wait for retry delay
+      tick(1000); // Wait for retry delay (initialDelayMs)
 
       expect(result).toEqual(expectedData);
       expect(error).toBeUndefined();

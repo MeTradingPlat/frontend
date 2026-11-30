@@ -1,4 +1,5 @@
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { take } from 'rxjs';
 import { CacheService, CacheEntry, CacheStats } from './cache.service';
 import * as cacheConstants from '../constants/cache.constants';
 
@@ -294,6 +295,7 @@ describe('CacheService', () => {
 
   describe('LRU Eviction', () => {
     it('should trigger eviction when cache exceeds threshold', () => {
+      (service as any).maxSizeBytes = 1000;
       // Create large entries to trigger eviction
       const largeValue = new Array(1000).fill('x').join('');
       const ttl = 5 * 60 * 1000;
@@ -307,7 +309,8 @@ describe('CacheService', () => {
       expect(stats.evictionCount).toBeGreaterThan(0);
     });
 
-    it('should evict least recently used entries', () => {
+    it('should evict least recently used entries', fakeAsync(() => {
+      (service as any).maxSizeBytes = 1000;
       const value = { data: 'test' };
       const ttl = 5 * 60 * 1000;
 
@@ -316,9 +319,13 @@ describe('CacheService', () => {
       service.set('key-2', value, ttl);
       service.set('key-3', value, ttl);
 
+      tick(10);
+
       // Access key-1 and key-2 to make them recently used
       service.get('key-1');
       service.get('key-2');
+
+      tick(10);
 
       // Create large entries to trigger eviction
       const largeValue = new Array(10000).fill('x').join('');
@@ -328,9 +335,10 @@ describe('CacheService', () => {
 
       // key-3 should be evicted (least recently used)
       expect(service.has('key-3')).toBe(false);
-    });
+    }));
 
     it('should maintain minimum entries during eviction', () => {
+      (service as any).maxSizeBytes = 1000;
       const value = { data: 'test' };
       const ttl = 5 * 60 * 1000;
 
@@ -352,6 +360,7 @@ describe('CacheService', () => {
     });
 
     it('should evict batch size entries per cycle', () => {
+      (service as any).maxSizeBytes = 1000;
       const value = { data: 'test' };
       const ttl = 5 * 60 * 1000;
 
@@ -462,6 +471,7 @@ describe('CacheService', () => {
     });
 
     it('should track eviction count', () => {
+      (service as any).maxSizeBytes = 1000;
       const largeValue = new Array(1000).fill('x').join('');
       const ttl = 5 * 60 * 1000;
 
@@ -479,7 +489,7 @@ describe('CacheService', () => {
 
       service.set('key-1', value, ttl);
 
-      service.getStats$().subscribe((stats) => {
+      service.getStats$().pipe(take(1)).subscribe((stats) => {
         expect(stats).toBeDefined();
         expect(stats.totalEntries).toBeGreaterThan(0);
         done();

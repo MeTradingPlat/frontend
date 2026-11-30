@@ -1,4 +1,8 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { provideTranslateService } from '@ngx-translate/core';
 
 import { ScannerList } from './scanner-list';
 
@@ -8,7 +12,13 @@ describe('ScannerList', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [ScannerList]
+      imports: [ScannerList],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        provideTranslateService()
+      ]
     })
     .compileComponents();
 

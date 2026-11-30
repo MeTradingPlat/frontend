@@ -1,4 +1,9 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { provideTranslateService } from '@ngx-translate/core';
+import { of } from 'rxjs';
 
 import { ScannerConfiguration } from './scanner-configuration';
 
@@ -8,7 +13,21 @@ describe('ScannerConfiguration', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [ScannerConfiguration]
+      imports: [ScannerConfiguration],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        provideTranslateService(),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            params: of({}),
+            paramMap: of(convertToParamMap({})),
+            snapshot: { paramMap: convertToParamMap({}) }
+          }
+        }
+      ]
     })
     .compileComponents();
 

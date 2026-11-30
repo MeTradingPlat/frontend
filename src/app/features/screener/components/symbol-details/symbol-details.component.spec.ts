@@ -3,20 +3,25 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideTranslateService } from '@ngx-translate/core';
+import { of, throwError } from 'rxjs';
 import { SymbolDetailsComponent } from './symbol-details.component';
 import { ScreenerService } from '../../services/screener.service';
 import { SignalFilterMatch } from '../../models/candle.models';
+import { SymbolDetails } from '../../models/screener.models';
 
 describe('SymbolDetailsComponent', () => {
   const toUtcSeconds = (isoUtc: string): number =>
     Math.floor(new Date(isoUtc).getTime() / 1000);
 
-  async function createComponent(data: {
-    symbol: string;
-    generatedAt?: string;
-    buyPrice?: number;
-    signalMatches?: SignalFilterMatch[];
-  }): Promise<SymbolDetailsComponent> {
+  async function createComponent(
+    data: {
+      symbol: string;
+      generatedAt?: string;
+      buyPrice?: number;
+      signalMatches?: SignalFilterMatch[];
+    },
+    screenerServiceStub: Partial<ScreenerService> = {}
+  ): Promise<SymbolDetailsComponent> {
     await TestBed.configureTestingModule({
       imports: [SymbolDetailsComponent],
       providers: [
@@ -25,7 +30,7 @@ describe('SymbolDetailsComponent', () => {
         provideTranslateService(),
         { provide: MAT_DIALOG_DATA, useValue: data },
         { provide: MatDialogRef, useValue: { close() {} } },
-        { provide: ScreenerService, useValue: {} },
+        { provide: ScreenerService, useValue: screenerServiceStub },
       ],
     }).compileComponents();
 
@@ -164,6 +169,73 @@ describe('SymbolDetailsComponent', () => {
       });
 
       expect(component.velaRangeLabel(m)).toBe('30/11/2026');
+    });
+  });
+
+  describe('formatNumber', () => {
+    it('returns N/A for undefined and null', async () => {
+      const component = await createComponent({ symbol: 'AAPL' });
+
+      expect(component.formatNumber(undefined)).toBe('N/A');
+      expect(component.formatNumber(null as unknown as number)).toBe('N/A');
+    });
+
+    it('formats trillions, billions, millions, and normal numbers', async () => {
+      const component = await createComponent({ symbol: 'AAPL' });
+
+      expect(component.formatNumber(2.5e12)).toBe('2.50T');
+      expect(component.formatNumber(1.5e9)).toBe('1.50B');
+      expect(component.formatNumber(3.25e6)).toBe('3.25M');
+      expect(component.formatNumber(1234)).toBe((1234).toLocaleString());
+    });
+  });
+
+  describe('ngOnInit', () => {
+    it('sets symbolDetails on success', async () => {
+      const mockDetails = { symbol: 'AAPL', description: 'Apple Inc.' } as unknown as SymbolDetails;
+      const component = await createComponent(
+        { symbol: 'AAPL' },
+        { getSymbolDetails: () => of(mockDetails) }
+      );
+
+      component.ngOnInit();
+
+      expect(component.symbolDetails()).toEqual(mockDetails);
+      expect(component.error()).toBeNull();
+      expect(component.maintenance()).toBe(false);
+      expect(component.isLoading()).toBe(false);
+
+      component.ngOnDestroy();
+    });
+
+    it('sets maintenance when error has codigoError MAINTENANCE', async () => {
+      const component = await createComponent(
+        { symbol: 'AAPL' },
+        { getSymbolDetails: () => throwError(() => ({ codigoError: 'MAINTENANCE' })) }
+      );
+
+      component.ngOnInit();
+
+      expect(component.maintenance()).toBe(true);
+      expect(component.error()).toBeNull();
+      expect(component.isLoading()).toBe(false);
+
+      component.ngOnDestroy();
+    });
+
+    it('sets error message on regular error', async () => {
+      const component = await createComponent(
+        { symbol: 'AAPL' },
+        { getSymbolDetails: () => throwError(() => new Error('Network error')) }
+      );
+
+      component.ngOnInit();
+
+      expect(component.maintenance()).toBe(false);
+      expect(component.error()).toBe('No se pudo cargar la información fundamental del símbolo.');
+      expect(component.isLoading()).toBe(false);
+
+      component.ngOnDestroy();
     });
   });
 });
