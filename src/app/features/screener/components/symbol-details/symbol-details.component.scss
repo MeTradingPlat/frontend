@@ -141,41 +141,122 @@
 
 .signal-meta {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 8px;
+  gap: 8px 12px;
+  margin-bottom: 10px;
   font-size: 0.8rem;
   color: var(--mat-sys-on-surface-variant);
-  opacity: 0.8;
 
   i {
     margin-right: 3px;
   }
 }
 
-// Vive dentro de .signal-meta (misma fila que el reloj/precio, ver .html)
-// -- a proposito, no un bloque aparte arriba del grafico: ahi competia
-// visualmente con el propio selector de temporalidad del grafico, dos filas
-// de chips casi identicas una encima de la otra, y le sumaba altura fija a
-// la card por cada señal con mas de una temporalidad.
-.signal-timeframe-chips {
+.signal-generated-at {
+  opacity: 0.8;
+}
+
+.signal-entry {
   display: inline-flex;
+  align-items: center;
   gap: 6px;
-  // Empuja los chips al extremo derecho de la fila -- el reloj/precio se
-  // quedan agrupados a la izquierda, las temporalidades quedan claramente
-  // separadas al otro lado en vez de pegadas justo despues.
-  margin-left: auto;
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--mat-sys-primary) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--mat-sys-primary) 30%, transparent);
 
-  mat-chip {
-    cursor: pointer;
-    font-family: 'Roboto Mono', monospace;
-    font-weight: 600;
+  .signal-entry-label {
     font-size: 0.75rem;
-    min-height: 22px;
+    font-weight: 500;
+    color: var(--mat-sys-on-surface-variant);
+  }
 
-    &.active {
+  .signal-entry-price {
+    font-family: 'Roboto Mono', monospace;
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--mat-sys-primary);
+  }
+}
+
+.signal-matches {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.signal-match-row {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  background: var(--mat-sys-surface-container-low);
+  color: var(--mat-sys-on-surface);
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+
+  &:hover {
+    background: var(--mat-sys-surface-container-high);
+  }
+
+  &.active {
+    border-color: var(--mat-sys-primary);
+    background: color-mix(in srgb, var(--mat-sys-primary) 10%, transparent);
+
+    .match-tf {
       background: var(--mat-sys-primary);
       color: var(--mat-sys-on-primary);
+    }
+  }
+
+  .match-tf {
+    display: inline-flex;
+    justify-content: center;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: 'Roboto Mono', monospace;
+    font-size: 0.72rem;
+    font-weight: 700;
+    background: var(--mat-sys-secondary-container);
+    color: var(--mat-sys-on-secondary-container);
+  }
+
+  .match-filter {
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .match-candle {
+    font-family: 'Roboto Mono', monospace;
+    font-size: 0.76rem;
+    color: var(--mat-sys-on-surface-variant);
+    white-space: nowrap;
+  }
+
+  .match-price {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    font-family: 'Roboto Mono', monospace;
+    font-weight: 600;
+    white-space: nowrap;
+
+    .match-price-label {
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: 400;
+      color: var(--mat-sys-on-surface-variant);
     }
   }
 }
@@ -207,6 +288,18 @@
 
   .signal-mensaje {
     padding: 10px 16px;
+  }
+
+  .signal-match-row {
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 4px 8px;
+    padding: 6px 8px;
+
+    .match-candle,
+    .match-price {
+      grid-column: 2;
+      font-size: 0.74rem;
+    }
   }
 
   .details-content {

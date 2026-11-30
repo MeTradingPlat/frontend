@@ -22,36 +22,48 @@
       <p class="signal-mensaje-text">
         {{ 'SCANNER.SIGNAL_MESSAGE' | translate: { symbol: data.symbol, scannerName: data.scannerName } }}
       </p>
-      @if (data.generatedAt || activeMatch() || data.buyPrice !== undefined || timeframeOptions.length > 1) {
+      @if (data.generatedAt || data.buyPrice !== undefined) {
         <div class="signal-meta">
           @if (data.generatedAt; as generatedAt) {
             <!-- Hora real en que se genero la senal (registros_log.timestamp),
                  no la apertura de la vela que la disparo -- mostrar la vela
                  aca confundia (parecia que la senal habia salido cuando en
                  realidad la vela solo termino de cerrar unos minutos antes). -->
-            <span [matTooltip]="'ASSETS.GENERATED_AT_HINT' | translate"><i class="bi bi-clock"></i> {{ generatedAt | marketDatetime:true }}</span>
-          }
-          @if (activeMatch(); as vela) {
-            <!-- Vela (timeframe + apertura) que disparo el filtro activo --
-                 referencia para comparar contra donde el grafico dibuja el
-                 marcador y la linea de compra simulada, y confirmar que
-                 coinciden con la vela real. -->
-            <span [matTooltip]="'ASSETS.SIGNAL_CANDLE_HINT' | translate"><i class="bi bi-bar-chart-line"></i> {{ vela.timeframe }} · {{ vela.velaTimestamp | marketDatetime:true }}</span>
+            <span class="signal-generated-at" [matTooltip]="'ASSETS.GENERATED_AT_HINT' | translate">
+              <i class="bi bi-clock"></i> {{ generatedAt | marketDatetime:true }}
+            </span>
           }
           @if (data.buyPrice !== undefined) {
-            <span><i class="bi bi-currency-dollar"></i> {{ data.buyPrice | number:'1.2-4' }}</span>
-          }
-          @if (timeframeOptions.length > 1) {
-            <span class="signal-timeframe-chips">
-              @for (opt of timeframeOptions; track opt.timeframe) {
-                <mat-chip [class.active]="activeMatch()?.timeframe === opt.timeframe" (click)="selectTimeframe(opt)">
-                  {{ opt.timeframe }}
-                </mat-chip>
-              }
+            <span class="signal-entry" [matTooltip]="'ASSETS.SIGNAL_ENTRY_HINT' | translate">
+              <span class="signal-entry-label">{{ 'ASSETS.SIGNAL_ENTRY' | translate }}</span>
+              <span class="signal-entry-price">${{ data.buyPrice | number:'1.2-4' }}</span>
             </span>
           }
         </div>
       }
+      <div class="signal-matches" [matTooltip]="'ASSETS.SIGNAL_BREAKDOWN_HINT' | translate">
+        @for (m of allMatches; track $index) {
+          <button
+            type="button"
+            class="signal-match-row"
+            [class.active]="activeMatch() === m"
+            (click)="selectTimeframe(m)">
+            <span class="match-tf">{{ m.timeframe }}</span>
+            <span class="match-filter">{{ m.filtro }}</span>
+            @if (velaRangeLabel(m); as range) {
+              <span class="match-candle">{{ range }} ET</span>
+            } @else {
+              <span class="match-candle">{{ m.velaTimestamp | marketDatetime }}</span>
+            }
+            @if (matchPrice(m); as price) {
+              <span class="match-price">
+                <span class="match-price-label">{{ 'ASSETS.SIGNAL_CLOSE' | translate }}</span>
+                ${{ price | number:'1.2-4' }}
+              </span>
+            }
+          </button>
+        }
+      </div>
     </div>
   } @else if (data.mensaje) {
     <div class="signal-mensaje">

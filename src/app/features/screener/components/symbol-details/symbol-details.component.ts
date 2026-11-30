@@ -7,7 +7,6 @@ import { CommonModule } from '@angular/common';
 import { MatDialogModule } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatTabsModule } from '@angular/material/tabs';
@@ -48,7 +47,6 @@ const POLL_INTERVAL_MS = 5000;
     MatDialogModule,
     MatButtonModule,
     MatIconModule,
-    MatChipsModule,
     MatProgressSpinnerModule,
     MatDividerModule,
     MatTabsModule,
@@ -71,7 +69,8 @@ export class SymbolDetailsComponent implements OnInit, OnDestroy {
   error = signal<string | null>(null);
   maintenance = signal<boolean>(false);
 
-  readonly timeframeOptions: SignalFilterMatch[] = dedupeByTimeframe(this.data.signalMatches ?? []);
+  readonly allMatches: SignalFilterMatch[] = this.data.signalMatches ?? [];
+  readonly timeframeOptions: SignalFilterMatch[] = dedupeByTimeframe(this.allMatches);
   // Arranca en la temporalidad mas fina donde se disparo la senal (primera del
   // array ordenado por granularidad), con el marcador de vela activo desde el
   // inicio. Sin esto, el marcador no aparecia hasta que el usuario hacia clic
@@ -148,6 +147,29 @@ export class SymbolDetailsComponent implements OnInit, OnDestroy {
     if (vela) return this.toEpochSeconds(vela);
     const generatedAt = this.data.generatedAt;
     return generatedAt ? this.toEpochSeconds(generatedAt) : undefined;
+  }
+
+  private static readonly NY_TIME_FORMAT = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'America/New_York',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  });
+
+  // Precio de cierre de la vela del match; cae a buyPrice en senales viejas sin precio por match.
+  matchPrice(match: SignalFilterMatch): number | undefined {
+    return match.precio ?? this.data.buyPrice;
+  }
+
+  // Rango apertura-cierre en hora de Nueva York para velas intradia; las de calendario (D1+) usan fecha completa.
+  velaRangeLabel(match: SignalFilterMatch): string | null {
+    const minutes = TIMEFRAME_MINUTES[match.timeframe];
+    if (!minutes || minutes >= 1440 || !match.velaTimestamp) return null;
+    const utcIso = /[Z+]/.test(match.velaTimestamp) ? match.velaTimestamp : match.velaTimestamp + 'Z';
+    const openDate = new Date(utcIso);
+    if (isNaN(openDate.getTime())) return null;
+    const closeDate = new Date(openDate.getTime() + minutes * 60_000);
+    return `${SymbolDetailsComponent.NY_TIME_FORMAT.format(openDate)}–${SymbolDetailsComponent.NY_TIME_FORMAT.format(closeDate)}`;
   }
 
   // El backend manda estos timestamps en UTC pero sin sufijo de zona

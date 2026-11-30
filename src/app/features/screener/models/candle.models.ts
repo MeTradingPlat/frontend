@@ -61,4 +61,5 @@ export interface SignalFilterMatch {
   filtro: string;
   timeframe: string;
   velaTimestamp: string;
+  precio?: number;
 }

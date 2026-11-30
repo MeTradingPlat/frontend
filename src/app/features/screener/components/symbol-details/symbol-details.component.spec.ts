@@ -7,13 +7,14 @@ import { SymbolDetailsComponent } from './symbol-details.component';
 import { ScreenerService } from '../../services/screener.service';
 import { SignalFilterMatch } from '../../models/candle.models';
 
-describe('SymbolDetailsComponent.markerTime', () => {
+describe('SymbolDetailsComponent', () => {
   const toUtcSeconds = (isoUtc: string): number =>
     Math.floor(new Date(isoUtc).getTime() / 1000);
 
   async function createComponent(data: {
     symbol: string;
     generatedAt?: string;
+    buyPrice?: number;
     signalMatches?: SignalFilterMatch[];
   }): Promise<SymbolDetailsComponent> {
     await TestBed.configureTestingModule({
@@ -30,6 +31,8 @@ describe('SymbolDetailsComponent.markerTime', () => {
 
     return TestBed.createComponent(SymbolDetailsComponent).componentInstance;
   }
+
+  describe('markerTime', () => {
 
   it('prefers active match velaTimestamp over generatedAt', async () => {
     const m1: SignalFilterMatch = {
@@ -84,5 +87,69 @@ describe('SymbolDetailsComponent.markerTime', () => {
     });
 
     expect(component.markerTime()).toBeUndefined();
+  });
+  });
+
+  describe('matchPrice', () => {
+    it('returns match precio when present', async () => {
+      const m: SignalFilterMatch = {
+        filtro: 'VOLUME_SPIKE',
+        timeframe: 'M5',
+        velaTimestamp: '2026-11-30T17:25:00',
+        precio: 142.35,
+      };
+      const component = await createComponent({
+        symbol: 'AAPL',
+        buyPrice: 142.5,
+        signalMatches: [m],
+      });
+
+      expect(component.matchPrice(m)).toBe(142.35);
+    });
+
+    it('falls back to data.buyPrice when match precio is missing', async () => {
+      const m: SignalFilterMatch = {
+        filtro: 'VOLUME_SPIKE',
+        timeframe: 'M5',
+        velaTimestamp: '2026-11-30T17:25:00',
+      };
+      const component = await createComponent({
+        symbol: 'AAPL',
+        buyPrice: 142.5,
+        signalMatches: [m],
+      });
+
+      expect(component.matchPrice(m)).toBe(142.5);
+    });
+  });
+
+  describe('velaRangeLabel', () => {
+    it('formats intraday M5 candle open-close range in New York time', async () => {
+      const m: SignalFilterMatch = {
+        filtro: 'VOLUME_SPIKE',
+        timeframe: 'M5',
+        velaTimestamp: '2026-11-30T17:25:00',
+      };
+      const component = await createComponent({
+        symbol: 'AAPL',
+        signalMatches: [m],
+      });
+
+      expect(component.velaRangeLabel(m)).toBe('12:25–12:30');
+    });
+
+    it('returns null for calendar timeframes such as D1', async () => {
+      const m: SignalFilterMatch = {
+        filtro: 'DAILY_BREAKOUT',
+        timeframe: 'D1',
+        velaTimestamp: '2026-11-30T05:00:00',
+      };
+      const component = await createComponent({
+        symbol: 'AAPL',
+        signalMatches: [m],
+      });
+
+      expect(component.velaRangeLabel(m)).toBeNull();
+    });
   });
 });
