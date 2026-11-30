@@ -135,16 +135,19 @@ export class SymbolDetailsComponent implements OnInit, OnDestroy {
     if (match) this.activeMatch.set(match);
   }
 
-  // Instante REAL en que se genero/mando la senal (registros_log.timestamp)
-  // -- no la apertura de la vela tecnica que la disparo, que puede quedar
-  // una o mas velas atras si el escaner tardo en confirmarla y publicarla.
-  // Cae a la vela tecnica solo si esta notificacion no trae generatedAt
-  // (por ejemplo, una mas vieja de antes de que ese campo existiera).
+  // El marcador va sobre la vela TECNICA que disparo la senal
+  // (velaTimestamp: apertura de la ultima vela cerrada que evaluo el
+  // escaner), no sobre el instante de publicacion (registros_log.timestamp).
+  // El escaner solo confirma con la vela ya cerrada, asi que la publicacion
+  // cae siempre en la barra SIGUIENTE a la que genero la senal (reportado en
+  // vivo: senal del minuto 32 publicada a las 33:00 y marcada en la barra
+  // del minuto 33). generatedAt queda solo como respaldo para notificaciones
+  // viejas sin metadatos.
   markerTime(): number | undefined {
-    const generatedAt = this.data.generatedAt;
-    if (generatedAt) return this.toEpochSeconds(generatedAt);
     const vela = this.activeMatch()?.velaTimestamp;
-    return vela ? this.toEpochSeconds(vela) : undefined;
+    if (vela) return this.toEpochSeconds(vela);
+    const generatedAt = this.data.generatedAt;
+    return generatedAt ? this.toEpochSeconds(generatedAt) : undefined;
   }
 
   // El backend manda estos timestamps en UTC pero sin sufijo de zona

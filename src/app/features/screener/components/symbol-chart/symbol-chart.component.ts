@@ -204,8 +204,8 @@ function fromHistoricalDto(dto: HistoricalCandleDTO): CandleBar {
 export class SymbolChartComponent implements AfterViewInit, OnChanges, OnDestroy {
   @Input({ required: true }) symbol!: string;
   @Input() initialTimeframe?: string;
-  // Instante REAL en que se genero/mando la senal (registros_log.timestamp),
-  // no la apertura de una vela -- ver el comentario de applyMarker.
+  // Apertura de la vela tecnica que disparo la senal (velaTimestamp) -- ver
+  // el comentario de applyMarker.
   @Input() markerTime?: number;
   @Input() buyPriceLine?: number;
   // Avisa hacia arriba cuando el timeframe cambia DESDE el selector propio
@@ -643,12 +643,13 @@ export class SymbolChartComponent implements AfterViewInit, OnChanges, OnDestroy
       });
   }
 
-  // markerTime es el instante REAL en que se genero/publico la senal
-  // (registros_log.timestamp), no la apertura de una vela -- por eso solo
-  // hace falta encontrar que barra ya cargada CONTIENE ese instante, sin
-  // ninguna conversion entre el timeframe de origen de la senal y el que se
-  // esta mostrando (eso existia antes, cuando el objetivo era la vela
-  // tecnica; se quito con el marcador unico, ver commit que lo introdujo).
+  // markerTime es la apertura de la vela TECNICA que disparo la senal
+  // (velaTimestamp, ver markerTime() en symbol-details.component.ts), asi
+  // que solo hace falta encontrar que barra ya cargada CONTIENE ese instante,
+  // sin ninguna conversion entre el timeframe de origen de la senal y el que
+  // se esta mostrando: en una temporalidad mas gruesa, la barra que lo
+  // contiene es directamente la correcta (ej. senal M1 del 12:32 -> barra
+  // M15 del 12:30).
   //
   // timeToCoordinate() solo resuelve el tiempo EXACTO de una barra ya
   // cargada -- no existe "la mas cercana" en lightweight-charts (confirmado
@@ -676,14 +677,12 @@ export class SymbolChartComponent implements AfterViewInit, OnChanges, OnDestroy
       const windowEnd = this.allBars[i + 1]?.time ?? b.time + period;
       return target < windowEnd;
     });
-    // El objetivo es el momento en que se PUBLICO la senal (ver el
-    // comentario de markerTime en symbol-details.component.ts), no el
-    // cierre de la vela que la disparo -- en un simbolo poco liquido puede
-    // que no vuelva a operar entre el cierre de esa vela y la publicacion
-    // (confirmado en vivo con CTAS: una sola operacion a las 4:38pm, nada
-    // despues, senal publicada a las 4:46pm). Ninguna vela futura va a
-    // "llegar" para ese instante -- ya paso -- asi que en vez de no dibujar
-    // nada se usa la ULTIMA vela cargada como mejor referencia disponible.
+    // El objetivo es la apertura de la vela que genero la senal (ver el
+    // comentario de markerTime en symbol-details.component.ts). Si cae en o
+    // despues de la ULTIMA barra cargada (la vela tecnica aun no llego al
+    // historial del grafico o el simbolo no volvio a operar) no hay barra
+    // que la contenga; en vez de no dibujar nada se usa la ULTIMA cargada
+    // como mejor referencia disponible.
     if (nearestIdx === -1 && this.allBars.length > 0 && target >= this.allBars[this.allBars.length - 1].time) {
       nearestIdx = this.allBars.length - 1;
     }
