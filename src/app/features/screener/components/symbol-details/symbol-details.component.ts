@@ -180,8 +180,14 @@ export class SymbolDetailsComponent implements OnInit, OnDestroy {
   // vivo: senal del minuto 32 publicada a las 33:00 y marcada en la barra
   // del minuto 33). generatedAt queda solo como respaldo para notificaciones
   // viejas sin metadatos.
+  // La referencia es siempre la temporalidad MAS FINA del match (primera en
+  // timeframeOptions, ordenado por granularidad): el grafico ubica la marca
+  // en la barra del timeframe visible que contiene ese instante, asi la
+  // linea de precio cae dentro del high/low de la barra en cualquier
+  // temporalidad. Seguir al chip activo marcaba la barra M5 que disparo su
+  // propio filtro, que no contenia el precio de la senal (cierre de M1).
   markerTime(): number | undefined {
-    const vela = this.activeMatch()?.velaTimestamp;
+    const vela = this.timeframeOptions[0]?.velaTimestamp;
     if (vela) return this.toEpochSeconds(vela);
     const generatedAt = this.data.generatedAt;
     return generatedAt ? this.toEpochSeconds(generatedAt) : undefined;

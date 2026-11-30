@@ -57,7 +57,7 @@ describe('SymbolDetailsComponent', () => {
     expect(component.markerTime()).toBe(toUtcSeconds('2026-11-30T13:32:00Z'));
   });
 
-  it('uses M15 velaTimestamp after selectTimeframe(m15)', async () => {
+  it('keeps the finest timeframe candle as marker when selecting another chip', async () => {
     const m1: SignalFilterMatch = {
       filtro: 'VOLUME_SPIKE',
       timeframe: 'M1',
@@ -76,7 +76,8 @@ describe('SymbolDetailsComponent', () => {
 
     component.selectTimeframe(m15);
 
-    expect(component.markerTime()).toBe(toUtcSeconds('2026-11-30T13:15:00Z'));
+    expect(component.activeTimeframe()).toBe('M15');
+    expect(component.markerTime()).toBe(toUtcSeconds('2026-11-30T13:32:00Z'));
   });
 
   it('falls back to generatedAt when there are no matches', async () => {
@@ -215,16 +216,13 @@ describe('SymbolDetailsComponent', () => {
         signalMatches: [m1, m15],
       });
 
-      const initialMarker = component.markerTime();
-      expect(initialMarker).toBe(toUtcSeconds('2026-11-30T13:32:00Z'));
-
       const ignoredEvent = new KeyboardEvent('keydown', { key: 'Escape' });
       component.onChipKeydown(ignoredEvent, m15);
-      expect(component.markerTime()).toBe(initialMarker);
+      expect(component.activeTimeframe()).toBe('M1');
 
       const enterEvent = new KeyboardEvent('keydown', { key: 'Enter' });
       component.onChipKeydown(enterEvent, m15);
-      expect(component.markerTime()).toBe(toUtcSeconds('2026-11-30T13:15:00Z'));
+      expect(component.activeTimeframe()).toBe('M15');
     });
   });
 });
