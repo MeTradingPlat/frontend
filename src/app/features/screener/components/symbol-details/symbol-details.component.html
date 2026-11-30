@@ -51,7 +51,7 @@
             <span class="match-tf">{{ m.timeframe }}</span>
             <span class="match-filter">{{ m.filtro }}</span>
             @if (velaRangeLabel(m); as range) {
-              <span class="match-candle">{{ range }} ET</span>
+              <span class="match-candle">{{ range }}</span>
             } @else {
               <span class="match-candle">{{ m.velaTimestamp | marketDatetime }}</span>
             }

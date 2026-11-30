@@ -156,20 +156,32 @@ export class SymbolDetailsComponent implements OnInit, OnDestroy {
     hourCycle: 'h23',
   });
 
+  // Velas de calendario: se muestran en UTC, no en hora de Nueva York -- dxFeed
+  // las estampa a medianoche UTC del dia de la sesion, y convertirla a ET la
+  // dibujaria como la tarde ANTERIOR (mismo problema que resuelve
+  // displayShift() en el grafico, ver symbol-chart.component.ts).
+  private static readonly UTC_DATE_FORMAT = new Intl.DateTimeFormat('es-EC', {
+    timeZone: 'UTC',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+
   // Precio de cierre de la vela del match; cae a buyPrice en senales viejas sin precio por match.
   matchPrice(match: SignalFilterMatch): number | undefined {
     return match.precio ?? this.data.buyPrice;
   }
 
-  // Rango apertura-cierre en hora de Nueva York para velas intradia; las de calendario (D1+) usan fecha completa.
+  // Intradia: rango apertura-cierre en hora de Nueva York. Calendario (D1+): fecha de la sesion en UTC.
   velaRangeLabel(match: SignalFilterMatch): string | null {
-    const minutes = TIMEFRAME_MINUTES[match.timeframe];
-    if (!minutes || minutes >= 1440 || !match.velaTimestamp) return null;
+    if (!match.velaTimestamp) return null;
     const utcIso = /[Z+]/.test(match.velaTimestamp) ? match.velaTimestamp : match.velaTimestamp + 'Z';
     const openDate = new Date(utcIso);
     if (isNaN(openDate.getTime())) return null;
+    const minutes = TIMEFRAME_MINUTES[match.timeframe];
+    if (!minutes || minutes >= 1440) return SymbolDetailsComponent.UTC_DATE_FORMAT.format(openDate);
     const closeDate = new Date(openDate.getTime() + minutes * 60_000);
-    return `${SymbolDetailsComponent.NY_TIME_FORMAT.format(openDate)}–${SymbolDetailsComponent.NY_TIME_FORMAT.format(closeDate)}`;
+    return `${SymbolDetailsComponent.NY_TIME_FORMAT.format(openDate)}–${SymbolDetailsComponent.NY_TIME_FORMAT.format(closeDate)} ET`;
   }
 
   // El backend manda estos timestamps en UTC pero sin sufijo de zona

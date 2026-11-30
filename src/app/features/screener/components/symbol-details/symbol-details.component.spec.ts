@@ -135,13 +135,27 @@ describe('SymbolDetailsComponent', () => {
         signalMatches: [m],
       });
 
-      expect(component.velaRangeLabel(m)).toBe('12:25–12:30');
+      expect(component.velaRangeLabel(m)).toBe('12:25–12:30 ET');
     });
 
-    it('returns null for calendar timeframes such as D1', async () => {
+    it('formats calendar D1 candle as UTC session date', async () => {
       const m: SignalFilterMatch = {
         filtro: 'DAILY_BREAKOUT',
         timeframe: 'D1',
+        velaTimestamp: '2026-11-30T00:00:00',
+      };
+      const component = await createComponent({
+        symbol: 'AAPL',
+        signalMatches: [m],
+      });
+
+      expect(component.velaRangeLabel(m)).toBe('30/11/2026');
+    });
+
+    it('formats calendar W1 candle in UTC without shifting to previous day in New York time', async () => {
+      const m: SignalFilterMatch = {
+        filtro: 'WEEKLY_BREAKOUT',
+        timeframe: 'W1',
         velaTimestamp: '2026-11-30T05:00:00',
       };
       const component = await createComponent({
@@ -149,7 +163,7 @@ describe('SymbolDetailsComponent', () => {
         signalMatches: [m],
       });
 
-      expect(component.velaRangeLabel(m)).toBeNull();
+      expect(component.velaRangeLabel(m)).toBe('30/11/2026');
     });
   });
 });
