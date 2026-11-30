@@ -7,6 +7,7 @@ import { CommonModule } from '@angular/common';
 import { MatDialogModule } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatChipsModule } from '@angular/material/chips';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatTabsModule } from '@angular/material/tabs';
@@ -47,6 +48,7 @@ const POLL_INTERVAL_MS = 5000;
     MatDialogModule,
     MatButtonModule,
     MatIconModule,
+    MatChipsModule,
     MatProgressSpinnerModule,
     MatDividerModule,
     MatTabsModule,
@@ -147,41 +149,6 @@ export class SymbolDetailsComponent implements OnInit, OnDestroy {
     if (vela) return this.toEpochSeconds(vela);
     const generatedAt = this.data.generatedAt;
     return generatedAt ? this.toEpochSeconds(generatedAt) : undefined;
-  }
-
-  private static readonly NY_TIME_FORMAT = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'America/New_York',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  });
-
-  // Velas de calendario: se muestran en UTC, no en hora de Nueva York -- dxFeed
-  // las estampa a medianoche UTC del dia de la sesion, y convertirla a ET la
-  // dibujaria como la tarde ANTERIOR (mismo problema que resuelve
-  // displayShift() en el grafico, ver symbol-chart.component.ts).
-  private static readonly UTC_DATE_FORMAT = new Intl.DateTimeFormat('es-EC', {
-    timeZone: 'UTC',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  });
-
-  // Precio de cierre de la vela del match; cae a buyPrice en senales viejas sin precio por match.
-  matchPrice(match: SignalFilterMatch): number | undefined {
-    return match.precio ?? this.data.buyPrice;
-  }
-
-  // Intradia: rango apertura-cierre en hora de Nueva York. Calendario (D1+): fecha de la sesion en UTC.
-  velaRangeLabel(match: SignalFilterMatch): string | null {
-    if (!match.velaTimestamp) return null;
-    const utcIso = /[Z+]/.test(match.velaTimestamp) ? match.velaTimestamp : match.velaTimestamp + 'Z';
-    const openDate = new Date(utcIso);
-    if (isNaN(openDate.getTime())) return null;
-    const minutes = TIMEFRAME_MINUTES[match.timeframe];
-    if (!minutes || minutes >= 1440) return SymbolDetailsComponent.UTC_DATE_FORMAT.format(openDate);
-    const closeDate = new Date(openDate.getTime() + minutes * 60_000);
-    return `${SymbolDetailsComponent.NY_TIME_FORMAT.format(openDate)}–${SymbolDetailsComponent.NY_TIME_FORMAT.format(closeDate)} ET`;
   }
 
   // El backend manda estos timestamps en UTC pero sin sufijo de zona
