@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, throwError, timer } from 'rxjs';
+import { Observable, defer, throwError, timer } from 'rxjs';
 import { retry, catchError } from 'rxjs/operators';
 import { isErrorRetryable } from '../utils/http-error.util';
 
@@ -130,7 +130,7 @@ export class RetryService {
   ): Observable<T> {
     const mergedConfig = { ...this.defaultConfig, ...config };
 
-    return operation().pipe(
+    return defer(() => operation()).pipe(
       retry({
         count: mergedConfig.maxRetries,
         delay: (error, retryCount) => {
@@ -140,8 +140,8 @@ export class RetryService {
             return throwError(() => error);
           }
 
-          // Calculate delay for this retry attempt
-          const delayMs = this.calculateDelay(retryCount, mergedConfig);
+          // RxJS reporta retryCount desde 1; calculateDelay espera un indice desde 0
+          const delayMs = this.calculateDelay(retryCount - 1, mergedConfig);
 
           // Return timer observable that will delay before retry
           return timer(delayMs);
@@ -231,8 +231,10 @@ export class RetryService {
 
     // Use the utility function from http-error.util
     if (isErrorRetryable(error)) {
-      // Additional check: verify status code is in retryable list if it's an HttpErrorResponse
-      if (error instanceof HttpErrorResponse) {
+      // Additional check: verify status code is in retryable list if it's an HttpErrorResponse.
+      // Status 0 means the request never reached the server (network/timeout); it has no
+      // status code to look up, so it is retryable by classification alone.
+      if (error instanceof HttpErrorResponse && error.status !== 0) {
         return mergedConfig.retryableStatusCodes.includes(error.status);
       }
       // For non-HTTP errors (timeout, network), they are retryable

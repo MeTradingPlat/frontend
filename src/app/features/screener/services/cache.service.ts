@@ -1,5 +1,5 @@
 import { Injectable, OnDestroy } from '@angular/core';
-import { BehaviorSubject, Observable } from 'rxjs';
+import { BehaviorSubject, Observable, concat, of } from 'rxjs';
 import {
   CACHE_MAX_SIZE_BYTES,
   LRU_EVICTION_THRESHOLD,
@@ -335,7 +335,7 @@ export class CacheService implements OnDestroy {
    * @returns Observable of cache statistics
    */
   getStats$(): Observable<CacheStats> {
-    return this.stats$.asObservable();
+    return concat(of(this.calculateStats()), this.stats$);
   }
 
   /**
