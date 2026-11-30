@@ -140,7 +140,7 @@ describe('SymbolDetailsComponent', () => {
         signalMatches: [m],
       });
 
-      expect(component.velaRangeLabel(m)).toBe('12:25–12:30 ET');
+      expect(component.velaRangeLabel(m)).toBe('12:25–12:30');
     });
 
     it('formats calendar D1 candle as UTC session date', async () => {
@@ -169,6 +169,23 @@ describe('SymbolDetailsComponent', () => {
       });
 
       expect(component.velaRangeLabel(m)).toBe('30/11/2026');
+    });
+  });
+
+  describe('confirmationTimeframe', () => {
+    it('returns the timeframe of the last match whose price equals buyPrice', async () => {
+      const m5: SignalFilterMatch = { filtro: 'NEW_CANDLE_HIGH_LOW', timeframe: 'M5', velaTimestamp: '2026-11-30T19:45:00', precio: 10.42 };
+      const m1: SignalFilterMatch = { filtro: 'RELATIVE_VOLUME', timeframe: 'M1', velaTimestamp: '2026-11-30T19:50:00', precio: 10.33 };
+      const component = await createComponent({ symbol: 'QTTB', buyPrice: 10.33, signalMatches: [m5, m1] });
+
+      expect(component.confirmationTimeframe()).toBe('M1');
+    });
+
+    it('returns undefined when no match price equals buyPrice', async () => {
+      const m: SignalFilterMatch = { filtro: 'VOLUME_SPIKE', timeframe: 'M5', velaTimestamp: '2026-11-30T17:25:00' };
+      const component = await createComponent({ symbol: 'AAPL', buyPrice: 142.5, signalMatches: [m] });
+
+      expect(component.confirmationTimeframe()).toBeUndefined();
     });
   });
 
