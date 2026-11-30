@@ -34,12 +34,17 @@
             </span>
           }
           @if (data.buyPrice !== undefined) {
-            <span class="signal-entry" [matTooltip]="'ASSETS.SIGNAL_ENTRY_HINT' | translate">
-              <span class="signal-entry-label">{{ 'ASSETS.SIGNAL_LINE' | translate }}</span>
-              <span class="signal-entry-price">${{ data.buyPrice | number:'1.2-4' }}</span>
+            <span class="signal-prices" [matTooltip]="'ASSETS.SIGNAL_ENTRY_HINT' | translate">
+              <span class="signal-price">
+                <span class="signal-price-label">{{ 'ASSETS.SIGNAL_LINE' | translate }}</span>
+                <span class="signal-price-value">${{ data.buyPrice | number:'1.2-4' }}</span>
+              </span>
               @if (change(); as c) {
-                <span class="signal-entry-arrow" aria-hidden="true">&rarr;</span>
-                <span class="signal-entry-current">${{ currentPrice() | number:'1.2-4' }}</span>
+                <span class="signal-price-arrow" aria-hidden="true">&rarr;</span>
+                <span class="signal-price">
+                  <span class="signal-price-label">{{ 'ASSETS.SIGNAL_CURRENT' | translate }}</span>
+                  <span class="signal-price-value">${{ currentPrice() | number:'1.2-4' }}</span>
+                </span>
                 <span class="signal-change" [class.up]="c.up" [class.down]="!c.up">{{ c.label }}</span>
               }
             </span>
