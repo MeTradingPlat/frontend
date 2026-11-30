@@ -37,12 +37,24 @@
             <span class="signal-entry" [matTooltip]="'ASSETS.SIGNAL_ENTRY_HINT' | translate">
               <span class="signal-entry-label">{{ 'ASSETS.SIGNAL_LINE' | translate }}</span>
               <span class="signal-entry-price">${{ data.buyPrice | number:'1.2-4' }}</span>
+              @if (change(); as c) {
+                <span class="signal-entry-arrow" aria-hidden="true">&rarr;</span>
+                <span class="signal-entry-current">${{ currentPrice() | number:'1.2-4' }}</span>
+                <span class="signal-change" [class.up]="c.up" [class.down]="!c.up">{{ c.label }}</span>
+              }
             </span>
           }
           @if (timeframeOptions.length > 1) {
-            <span class="signal-timeframe-chips">
+            <span class="signal-timeframe-chips" role="group" [attr.aria-label]="'ASSETS.SIGNAL_TIMEFRAMES_ARIA' | translate">
               @for (opt of timeframeOptions; track opt.timeframe) {
-                <mat-chip [class.active]="activeMatch()?.timeframe === opt.timeframe" (click)="selectTimeframe(opt)">
+                <mat-chip
+                  role="button"
+                  tabindex="0"
+                  [attr.aria-pressed]="activeMatch()?.timeframe === opt.timeframe"
+                  [class.active]="activeMatch()?.timeframe === opt.timeframe"
+                  (click)="selectTimeframe(opt)"
+                  (keydown)="onChipKeydown($event, opt)"
+                >
                   {{ opt.timeframe }}
                 </mat-chip>
               }

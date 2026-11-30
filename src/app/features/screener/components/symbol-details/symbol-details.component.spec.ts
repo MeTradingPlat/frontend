@@ -3,10 +3,11 @@ import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideTranslateService } from '@ngx-translate/core';
-import { of, throwError } from 'rxjs';
+import { EMPTY, of, throwError } from 'rxjs';
 import { SymbolDetailsComponent } from './symbol-details.component';
 import { ScreenerService } from '../../services/screener.service';
-import { SignalFilterMatch } from '../../models/candle.models';
+import { CandleStreamService } from '../../services/candle-stream.service';
+import { CandleStreamMessage, SignalFilterMatch } from '../../models/candle.models';
 import { SymbolDetails } from '../../models/screener.models';
 
 describe('SymbolDetailsComponent', () => {
@@ -20,7 +21,8 @@ describe('SymbolDetailsComponent', () => {
       buyPrice?: number;
       signalMatches?: SignalFilterMatch[];
     },
-    screenerServiceStub: Partial<ScreenerService> = {}
+    screenerServiceStub: Partial<ScreenerService> = {},
+    candleStreamStub: Partial<CandleStreamService> = { subscribe: () => EMPTY }
   ): Promise<SymbolDetailsComponent> {
     await TestBed.configureTestingModule({
       imports: [SymbolDetailsComponent],
@@ -31,6 +33,7 @@ describe('SymbolDetailsComponent', () => {
         { provide: MAT_DIALOG_DATA, useValue: data },
         { provide: MatDialogRef, useValue: { close() {} } },
         { provide: ScreenerService, useValue: screenerServiceStub },
+        { provide: CandleStreamService, useValue: candleStreamStub },
       ],
     }).compileComponents();
 
@@ -159,6 +162,69 @@ describe('SymbolDetailsComponent', () => {
       expect(component.isLoading()).toBe(false);
 
       component.ngOnDestroy();
+    });
+  });
+
+  describe('live price and change', () => {
+    it('updates currentPrice and computes positive change from bar message', async () => {
+      const barMessage: CandleStreamMessage = {
+        type: 'bar',
+        symbol: 'AAPL',
+        timeframe: 'M1',
+        bar: { time: 1700000000, open: 10.5, high: 10.65, low: 10.48, close: 10.61, volume: 1000, closed: false },
+      };
+      const component = await createComponent(
+        { symbol: 'AAPL', buyPrice: 10.48 },
+        { getSymbolDetails: () => EMPTY },
+        { subscribe: () => of(barMessage) }
+      );
+
+      component.ngOnInit();
+
+      expect(component.currentPrice()).toBe(10.61);
+      expect(component.change()).toEqual({ label: '+1.24%', up: true });
+
+      component.ngOnDestroy();
+    });
+
+    it('returns null from change() when currentPrice is null', async () => {
+      const component = await createComponent({
+        symbol: 'AAPL',
+        buyPrice: 10.48,
+      });
+
+      expect(component.currentPrice()).toBeNull();
+      expect(component.change()).toBeNull();
+    });
+  });
+
+  describe('onChipKeydown', () => {
+    it('selects timeframe on Enter and ignores other keys', async () => {
+      const m1: SignalFilterMatch = {
+        filtro: 'VOLUME_SPIKE',
+        timeframe: 'M1',
+        velaTimestamp: '2026-11-30T13:32:00',
+      };
+      const m15: SignalFilterMatch = {
+        filtro: 'RSI_CROSS',
+        timeframe: 'M15',
+        velaTimestamp: '2026-11-30T13:15:00',
+      };
+      const component = await createComponent({
+        symbol: 'AAPL',
+        signalMatches: [m1, m15],
+      });
+
+      const initialMarker = component.markerTime();
+      expect(initialMarker).toBe(toUtcSeconds('2026-11-30T13:32:00Z'));
+
+      const ignoredEvent = new KeyboardEvent('keydown', { key: 'Escape' });
+      component.onChipKeydown(ignoredEvent, m15);
+      expect(component.markerTime()).toBe(initialMarker);
+
+      const enterEvent = new KeyboardEvent('keydown', { key: 'Enter' });
+      component.onChipKeydown(enterEvent, m15);
+      expect(component.markerTime()).toBe(toUtcSeconds('2026-11-30T13:15:00Z'));
     });
   });
 });

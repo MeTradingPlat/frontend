@@ -179,6 +179,25 @@
     font-weight: 700;
     color: var(--mat-sys-primary);
   }
+
+  .signal-entry-arrow,
+  .signal-entry-current {
+    font-family: 'Roboto Mono', monospace;
+    font-size: 0.82rem;
+  }
+
+  .signal-change {
+    font-size: 0.78rem;
+    font-weight: 600;
+
+    &.up {
+      color: #26a69a;
+    }
+
+    &.down {
+      color: #ef5350;
+    }
+  }
 }
 
 .signal-timeframe-chips {
@@ -196,6 +215,11 @@
     &.active {
       background: var(--mat-sys-primary);
       color: var(--mat-sys-on-primary);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--mat-sys-primary);
+      outline-offset: 2px;
     }
   }
 }

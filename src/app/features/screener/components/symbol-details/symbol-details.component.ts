@@ -1,6 +1,7 @@
 import { Component, OnInit, OnDestroy, inject, signal } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { ScreenerService } from '../../services/screener.service';
+import { CandleStreamService } from '../../services/candle-stream.service';
 import { SymbolDetails } from '../../models/screener.models';
 import { SignalFilterMatch } from '../../models/candle.models';
 import { CommonModule } from '@angular/common';
@@ -63,6 +64,7 @@ const POLL_INTERVAL_MS = 5000;
 })
 export class SymbolDetailsComponent implements OnInit, OnDestroy {
   private screenerService = inject(ScreenerService);
+  private candleStream = inject(CandleStreamService);
   private dialogRef = inject(MatDialogRef<SymbolDetailsComponent>);
   data = inject(MAT_DIALOG_DATA);
 
@@ -70,6 +72,7 @@ export class SymbolDetailsComponent implements OnInit, OnDestroy {
   isLoading = signal<boolean>(true);
   error = signal<string | null>(null);
   maintenance = signal<boolean>(false);
+  readonly currentPrice = signal<number | null>(null);
 
   readonly allMatches: SignalFilterMatch[] = this.data.signalMatches ?? [];
   readonly timeframeOptions: SignalFilterMatch[] = dedupeByTimeframe(this.allMatches);
@@ -82,8 +85,19 @@ export class SymbolDetailsComponent implements OnInit, OnDestroy {
   readonly activeMatch = signal<SignalFilterMatch | undefined>(this.timeframeOptions[0] ?? undefined);
 
   private pollSubscription?: Subscription;
+  private priceSubscription?: Subscription;
 
   ngOnInit(): void {
+    this.priceSubscription = this.candleStream
+      .subscribe(this.data.symbol, 'M1')
+      .subscribe((msg) => {
+        if (msg.type === 'history' && msg.bars.length > 0) {
+          this.currentPrice.set(msg.bars[msg.bars.length - 1].close);
+        } else if (msg.type === 'bar') {
+          this.currentPrice.set(msg.bar.close);
+        }
+      });
+
     this.pollSubscription = interval(POLL_INTERVAL_MS).pipe(
       startWith(0),
       switchMap(() => this.screenerService.getSymbolDetails(this.data.symbol).pipe(
@@ -108,6 +122,7 @@ export class SymbolDetailsComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.pollSubscription?.unsubscribe();
+    this.priceSubscription?.unsubscribe();
   }
 
   close(): void {
@@ -117,6 +132,27 @@ export class SymbolDetailsComponent implements OnInit, OnDestroy {
   selectTimeframe(match: SignalFilterMatch): void {
     this.activeMatch.set(match);
     this.activeTimeframe.set(match.timeframe);
+  }
+
+  onChipKeydown(event: KeyboardEvent, match: SignalFilterMatch): void {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      this.selectTimeframe(match);
+    }
+  }
+
+  change(): { label: string; up: boolean } | null {
+    const current = this.currentPrice();
+    const buyPrice = this.data.buyPrice;
+    if (current === null || buyPrice === undefined || buyPrice === 0) {
+      return null;
+    }
+    const pct = ((current - buyPrice) / buyPrice) * 100;
+    const up = pct >= 0;
+    return {
+      label: `${up ? '+' : ''}${pct.toFixed(2)}%`,
+      up,
+    };
   }
 
   // Reflejo inverso: cuando el timeframe cambia DESDE el selector propio del
