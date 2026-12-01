@@ -541,10 +541,7 @@ export class SymbolChartComponent implements AfterViewInit, OnChanges, OnDestroy
       this.oldestTime = rawBars.length ? rawBars[0].time : null;
       this.series?.setData(this.allBars.map(bar => toCandlestickData(bar, this.displayShift())));
       this.updateLegend(this.lastBar());
-      if (this.pendingViewReset) {
-        this.pendingViewReset = false;
-        this.chart?.timeScale().scrollToRealTime();
-      }
+      this.resetViewIfPending();
       this.isLoading.set(false);
       this.maintenance.set(false);
       this.hasNoData.set(this.allBars.length === 0);
@@ -562,8 +559,14 @@ export class SymbolChartComponent implements AfterViewInit, OnChanges, OnDestroy
       // tarde recarga desde cero via resubscribe(), no depende de haber
       // acumulado estas barras aca.
       if (!this.extendedHours() && !this.isCalendarTimeframe() && !isRegularSession(message.bar.time)) return;
-      this.mergeLiveBar(message.bar);
-      this.series?.update(toCandlestickData(message.bar, this.displayShift()));
+      this.applyLiveBar(message.bar);
+      // Cursor de paginacion y encuadre inicial tambien en este camino: con
+      // la primera data dibujada siendo una barra en vivo (ver
+      // handleMessage), antes se quedaban en null/true para siempre y el
+      // grafico no solo arrancaba sin historial: tampoco podia pedirlo al
+      // hacer scroll hacia atras.
+      if (this.oldestTime === null) this.oldestTime = message.bar.time;
+      this.resetViewIfPending();
       this.updateLegend(message.bar);
       this.isLoading.set(false);
       this.hasNoData.set(false);
@@ -574,6 +577,35 @@ export class SymbolChartComponent implements AfterViewInit, OnChanges, OnDestroy
       this.error.set(message.message ?? 'Error en el stream de velas.');
       this.checkMaintenance();
     }
+  }
+
+  // Unico consumidor del encuadre pedido por resubscribe(): el timeScale es
+  // del chart, no de la serie, asi que sin esto la vista nueva heredaba el
+  // encuadre de la temporalidad anterior. Se aplica con la primera data que
+  // se dibuje, sea un 'history' o -- cuando el par ya venia suscrito por
+  // otro consumidor -- una barra en vivo.
+  private resetViewIfPending(): void {
+    if (!this.pendingViewReset) return;
+    this.pendingViewReset = false;
+    this.chart?.timeScale().scrollToRealTime();
+  }
+
+  // series.update() exige un tiempo mayor o igual al ultimo dibujado (la
+  // libreria truena con "Cannot update oldest data"): el 'history' se
+  // escribe en la goroutine de la suscripcion, pero las barras en vivo
+  // pasan por la cola del despachador de la sesion, asi que una barra
+  // publicada antes de armarse el snapshot puede llegar despues de el. En
+  // ese caso se reordena y se repinta la serie completa en vez de romper el
+  // grafico.
+  private applyLiveBar(bar: CandleBar): void {
+    const previousLast = this.lastBar();
+    this.mergeLiveBar(bar);
+    if (previousLast && bar.time < previousLast.time) {
+      this.allBars = sanitizeBars(this.allBars);
+      this.series?.setData(this.allBars.map(b => toCandlestickData(b, this.displayShift())));
+      return;
+    }
+    this.series?.update(toCandlestickData(bar, this.displayShift()));
   }
 
   private mergeLiveBar(bar: CandleBar): void {

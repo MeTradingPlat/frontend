@@ -38,11 +38,18 @@ export class CandleStreamService {
 
     const key = `${symbol}:${timeframe}`;
     this.ensureConnected();
-    const count = (this.refCounts.get(key) ?? 0) + 1;
-    this.refCounts.set(key, count);
-    if (count === 1) {
-      this.sendFrame('subscribe', symbol, timeframe);
-    }
+    // El frame se manda SIEMPRE, no solo cuando el par estaba en cero: el
+    // servidor contesta a cada "subscribe" con un snapshot de historial
+    // fresco, y ese snapshot es lo que un SEGUNDO consumidor del mismo par
+    // necesita para pintar un grafico desde cero. Mandandolo solo en el paso
+    // 0->1, volver a una temporalidad que ya tenia otro consumidor vivo (el
+    // ticker de precio del dialogo, siempre en M1) dejaba al grafico sin
+    // historial: solo le llegaban los ticks en vivo, asi que se veia vacio
+    // en un simbolo que no opera y recortado en uno que si. refCounts queda
+    // entonces solo para decidir cuando se manda el "unsubscribe" (ultimo
+    // consumidor que se va).
+    this.sendFrame('subscribe', symbol, timeframe);
+    this.refCounts.set(key, (this.refCounts.get(key) ?? 0) + 1);
 
     return new Observable<CandleStreamMessage>(observer => {
       const subscription = this.messageSubject
